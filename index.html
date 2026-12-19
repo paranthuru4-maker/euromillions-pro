@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>EuroMillions Pro Analyzer & Generator</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #10182a;
+      --panel-2: #17223a;
+      --text: #eef3ff;
+      --muted: #9fb0d4;
+      --accent: #38bdf8;
+      --gold: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.22);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg) !important;
+      color: var(--text) !important;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--panel) !important;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    button {
+      background: var(--panel-2) !important;
+      color: var(--text) !important;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active { background: var(--accent) !important; color: #05101d !important; }
+    input, select, textarea {
+      width: 100%;
+      background: #0b1220 !important;
+      color: var(--text) !important;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-top: 6px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .ball {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #1d4ed8;
+      color: #fff;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .star {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #d97706;
+      color: #111;
+      font-weight: 800;
+      margin-right: 6px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    .muted { color: var(--muted); font-size: 13px; }
+    .hidden { display: none !important; }
+    .error-box {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid var(--danger);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="wrap">
+    <div id="error-banner" class="error-box hidden"></div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <div>
+          <h1 style="margin:0 0 4px 0; font-size:22px;">EuroMillions Pro Analyzer & Generator</h1>
+          <div class="muted">Storage: <span id="storage-key-label"></span></div>
+        </div>
+        <span class="pill" id="archive-badge">Loading draws...</span>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" data-tab="generator" class="active">Ticket Generator</button>
+      <button type="button" data-tab="checker">Ticket Checker</button>
+      <button type="button" data-tab="stats">Stats Dashboard</button>
+      <button type="button" data-tab="archive">Draw Archive</button>
+    </div>
+
+    <section id="tab-generator" class="card">
+      <h2 style="margin-top:0;">Smart Ticket Generator</h2>
+      <div class="row">
+        <select id="strategy" style="max-width:260px;">
+          <option value="balanced">Balanced (Hot + Cold)</option>
+          <option value="hot">Hot Numbers Bias</option>
+          <option value="cold">Cold Numbers Bias</option>
+          <option value="random">Pure Random</option>
+        </select>
+        <button type="button" id="btn-generate">Generate Ticket</button>
+        <button type="button" id="btn-save-ticket">Save Ticket</button>
+      </div>
+      <div id="generated-ticket" style="margin-top:16px;"></div>
+
+      <h3 style="margin-top:24px;">Saved Tickets (<span id="saved-count">0</span>)</h3>
+      <div class="row" style="margin-bottom:10px;">
+        <button type="button" id="btn-export-json">Export JSON</button>
+        <button type="button" id="btn-clear-saved">Clear Saved</button>
+      </div>
+      <div id="saved-tickets-list" class="muted">No saved tickets yet.</div>
+    </section>
+
+    <section id="tab-checker" class="card hidden">
+      <h2 style="margin-top:0;">Ticket Checker</h2>
+      <label class="muted">5 Main Numbers (1–50)</label>
+      <input id="chk-main" value="7, 15, 18, 46, 49" />
+      <label class="muted">2 Lucky Stars (1–12)</label>
+      <input id="chk-stars" value="10, 12" />
+      <div style="margin-top:12px;">
+        <button type="button" id="btn-check">Check Against Archive</button>
+      </div>
+      <div id="check-result" style="margin-top:14px;"></div>
+    </section>
+
+    <section id="tab-stats" class="card hidden">
+      <h2 style="margin-top:0;">Frequency Stats</h2>
+      <div id="stats-output"></div>
+    </section>
+
+    <section id="tab-archive" class="card hidden">
+      <h2 style="margin-top:0;">Draw Archive</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <select id="filter-year" style="max-width:160px;">
+          <option value="">All Years</option>
+        </select>
+        <input id="filter-ball" placeholder="Filter by ball (1–50)" style="max-width:200px; margin-top:0;" />
+        <button type="button" id="btn-reset-archive">Reset Default Archive</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Main Numbers</th>
+              <th>Stars</th>
+            </tr>
+          </thead>
+          <tbody id="archive-tbody"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:12px; justify-content:space-between;">
+        <button type="button" id="btn-prev">Prev</button>
+        <span id="page-info" class="muted"></span>
+        <button type="button" id="btn-next">Next</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const KEY_ARCHIVE = "em_pro_archive_v12";
+    const KEY_SAVED = "em_pro_saved_tickets_v12";
+
+    // Sample starter draws; paste/import your full 2022-2026 JSON/CSV via Export/Import
+    const DEFAULT_DRAWS = [
+      { date: "2026-12-18", main: [34, 36, 42, 44, 48], stars: [2, 6] },
+      { date: "2025-12-30", main: [11, 26, 29, 34, 44], stars: [1, 10] },
+      { date: "2024-12-31", main: [19, 24, 26, 28, 33], stars: [8, 12] },
+      { date: "2023-12-29", main: [2, 3, 19, 36, 37], stars: [6, 9] },
+      { date: "2022-12-30", main: [17, 34, 42, 47, 48], stars: [1, 9] }
+    ];
+
+    window.archive = [];
+    window.savedTickets = [];
+    let currentPage = 1;
+    const pageSize = 25;
+    let currentTicket = null;
+
+    function showError(msg) {
+      const el = document.getElementById("error-banner");
+      el.textContent = "Error: " + msg;
+      el.classList.remove("hidden");
+    }
+
+    window.addEventListener("error", (e) => showError(e.message || "Runtime error"));
+
+    function loadState() {
+      try {
+        const rawArchive = localStorage.getItem(KEY_ARCHIVE);
+        window.archive = rawArchive ? JSON.parse(rawArchive) : [...DEFAULT_DRAWS];
+      } catch {
+        window.archive = [...DEFAULT_DRAWS];
+      }
+      try {
+        const rawSaved = localStorage.getItem(KEY_SAVED);
+        window.savedTickets = rawSaved ? JSON.parse(rawSaved) : [];
+      } catch {
+        window.savedTickets = [];
+      }
+    }
+
+    function saveArchive() {
+      localStorage.setItem(KEY_ARCHIVE, JSON.stringify(window.archive));
+    }
+
+    function saveTicketsStorage() {
+      localStorage.setItem(KEY_SAVED, JSON.stringify(window.savedTickets));
+    }
+
+    function computeFreq() {
+      const mainFreq = Array(51).fill(0);
+      const starFreq = Array(13).fill(0);
+      for (const d of window.archive) {
+        (d.main || []).forEach((n) => { if (n >= 1 && n <= 50) mainFreq[n]++; });
+        (d.stars || []).forEach((s) => { if (s >= 1 && s <= 12) starFreq[s]++; });
+      }
+      return { mainFreq, starFreq };
+    }
+
+    function pickWeighted(max, freq, mode) {
+      const pool = [];
+      for (let i = 1; i <= max; i++) {
+        const f = freq[i] || 0;
+        let weight = 1;
+        if (mode === "hot") weight = f + 1;
+        else if (mode === "cold") weight = Math.max(1, 30 - f);
+        else if (mode === "balanced") weight = (i % 2 === 0 ? 2 : 2) + (f % 5);
+        for (let w = 0; w < weight; w++) pool.push(i);
+      }
+      const chosen = new Set();
+      const target = max === 50 ? 5 : 2;
+      while (chosen.size < target) {
+        chosen.add(pool[Math.floor(Math.random() * pool.length)]);
+      }
+      return Array.from(chosen).sort((a, b) => a - b);
+    }
+
+    function renderTicket() {
+      const box = document.getElementById("generated-ticket");
+      if (!currentTicket) {
+        box.innerHTML = '<span class="muted">Click Generate Ticket to create a combination.</span>';
+        return;
+      }
+      box.innerHTML =
+        currentTicket.main.map((n) => `<span class="ball">${n}</span>`).join("") +
+        currentTicket.stars.map((s) => `<span class="star">${s}</span>`).join("");
+    }
+
+    function renderSavedTickets() {
+      document.getElementById("saved-count").textContent = window.savedTickets.length;
+      const list = document.getElementById("saved-tickets-list");
+      if (!window.savedTickets.length) {
+        list.innerHTML = "No saved tickets yet.";
+        return;
+      }
+      list.innerHTML = window.savedTickets
+        .map((t, idx) => `<div>#${idx + 1}: <b>${t.main.join(", ")}</b> | Stars: <b>${t.stars.join(", ")}</b></div>`)
+        .join("");
+    }
+
+    function renderStats() {
+      const { mainFreq, starFreq } = computeFreq();
+      const topMain = Array.from({ length: 50 }, (_, i) => i + 1)
+        .sort((a, b) => mainFreq[b] - mainFreq[a])
+        .slice(0, 10);
+      const topStars = Array.from({ length: 12 }, (_, i) => i + 1)
+        .sort((a, b) => starFreq[b] - starFreq[a])
+        .slice(0, 5);
+      document.getElementById("stats-output").innerHTML = `
+        <p><b>Top 10 Main Numbers:</b> ${topMain.map((n) => `${n} (${mainFreq[n]})`).join(", ")}</p>
+        <p><b>Top 5 Lucky Stars:</b> ${topStars.map((s) => `${s} (${starFreq[s]})`).join(", ")}</p>
+      `;
+    }
+
+    function getFilteredArchive() {
+      const yr = document.getElementById("filter-year").value;
+      const ball = parseInt(document.getElementById("filter-ball").value, 10);
+      return window.archive.filter((d) => {
+        if (yr && !String(d.date).startsWith(yr)) return false;
+        if (!Number.isNaN(ball) && !(d.main || []).includes(ball)) return false;
+        return true;
+      });
+    }
+
+    function renderArchive() {
+      const rows = getFilteredArchive();
+      const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+      currentPage = Math.min(Math.max(1, currentPage), totalPages);
+      const slice = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+      document.getElementById("archive-tbody").innerHTML = slice
+        .map((d) => `<tr><td>${d.date}</td><td>${(d.main || []).join(", ")}</td><td>${(d.stars || []).join(", ")}</td></tr>`)
+        .join("");
+      document.getElementById("page-info").textContent = `Page ${currentPage} of ${totalPages} (${rows.length} draws)`;
+    }
+
+    function populateYears() {
+      const sel = document.getElementById("filter-year");
+      const years = Array.from(new Set(window.archive.map((d) => String(d.date).slice(0, 4)))).sort().reverse();
+      sel.innerHTML = '<option value="">All Years</option>' + years.map((y) => `<option value="${y}">${y}</option>`).join("");
+    }
+
+    function updateBadge() {
+      document.getElementById("storage-key-label").textContent = KEY_ARCHIVE;
+      document.getElementById("archive-badge").textContent = `${window.archive.length} draws loaded`;
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".tabs button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const tab = btn.dataset.tab;
+          ["generator", "checker", "stats", "archive"].forEach((t) => {
+            document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+          });
+          if (tab === "stats") renderStats();
+          if (tab === "archive") renderArchive();
+        });
+      });
+
+      document.getElementById("btn-generate").addEventListener("click", () => {
+        const mode = document.getElementById("strategy").value;
+        const { mainFreq, starFreq } = computeFreq();
+        currentTicket = {
+          main: pickWeighted(50, mainFreq, mode),
+          stars: pickWeighted(12, starFreq, mode)
+        };
+        renderTicket();
+      });
+
+      document.getElementById("btn-save-ticket").addEventListener("click", () => {
+        if (!currentTicket) return;
+        window.savedTickets.unshift(currentTicket);
+        saveTicketsStorage();
+        renderSavedTickets();
+      });
+
+      document.getElementById("btn-clear-saved").addEventListener("click", () => {
+        window.savedTickets = [];
+        saveTicketsStorage();
+        renderSavedTickets();
+      });
+
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ archive: window.archive, savedTickets: window.savedTickets }, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "euromillions-backup.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById("btn-check").addEventListener("click", () => {
+        const main = document.getElementById("chk-main").value.split(",").map((n) => parseInt(n.trim(), 10)).filter(Boolean);
+        const stars = document.getElementById("chk-stars").value.split(",").map((n) => parseInt(n.trim(), 10)).filter(Boolean);
+        const matches = window.archive.map((d) => {
+          const m = (d.main || []).filter((n) => main.includes(n)).length;
+          const s = (d.stars || []).filter((n) => stars.includes(n)).length;
+          return { date: d.date, m, s };
+        }).filter((r) => r.m >= 2 || r.s >= 2);
+
+        document.getElementById("check-result").innerHTML = matches.length
+          ? matches.map((r) => `<div>${r.date}: <b>${r.m}</b> main, <b>${r.s}</b> stars</div>`).join("")
+          : '<span class="muted">No 2+ main or 2+ star matches in current archive.</span>';
+      });
+
+      document.getElementById("filter-year").addEventListener("change", () => { currentPage = 1; renderArchive(); });
+      document.getElementById("filter-ball").addEventListener("input", () => { currentPage = 1; renderArchive(); });
+      document.getElementById("btn-prev").addEventListener("click", () => { currentPage--; renderArchive(); });
+      document.getElementById("btn-next").addEventListener("click", () => { currentPage++; renderArchive(); });
+
+      document.getElementById("btn-reset-archive").addEventListener("click", () => {
+        window.archive = [...DEFAULT_DRAWS];
+        saveArchive();
+        populateYears();
+        updateBadge();
+        renderArchive();
+      });
+    }
+
+    loadState();
+    saveArchive();
+    bindEvents();
+    updateBadge();
+    populateYears();
+    renderTicket();
+    renderSavedTickets();
+    renderArchive();
+  </script>
+</body>
+</html>
